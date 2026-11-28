@@ -1,6 +1,6 @@
 {
   "name": "quickwai",
-  "version": "0.2.13",
+  "version": "0.2.14",
   "private": true,
   "description": "QuickWai: quick replies for LINE OA (desktop app + Chrome extension)",
   "main": "desktop/boot.js",
