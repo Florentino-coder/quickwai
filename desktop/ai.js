@@ -5,9 +5,8 @@
 // Response: { setIds: [reply id, up to 3], draft, intent, sources, miss, remaining }   or   { error } with status 4xx/5xx
 const { fillName } = require('./ui/shared.js');
 
-// Set once the Supabase project exists: https://<project-ref>.supabase.co/functions/v1/ai-reply
-// QUICKWAI_AI_URL points a development copy at a test server.
-const AI_URL = process.env.QUICKWAI_AI_URL || '';
+// The ai-reply Edge Function in the QuickWai Supabase project. QUICKWAI_AI_URL points a development copy at a test server.
+const AI_URL = process.env.QUICKWAI_AI_URL || 'https://pdsyzubibhbcdmaxdrpy.supabase.co/functions/v1/ai-reply';
 const TIMEOUT_MS = 8000;
 const MAX_REPLIES = 200;
 const MAX_REPLY_CHARS = 300;

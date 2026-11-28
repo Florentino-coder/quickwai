@@ -23,7 +23,7 @@ supabase link --project-ref <ref>
 ```
 
 ```powershell
-supabase db push
+supabase db push --remote
 ```
 
 ตั้งค่าคีย์ด้วยตัวเอง (พิมพ์เองในเทอร์มินัล ห้ามใส่ลงไฟล์หรือ commit):
@@ -35,8 +35,10 @@ supabase secrets set GEMINI_API_KEY=<คีย์ของคุณ> GEMINI_MODE
 `SUPABASE_URL` และ `SUPABASE_SERVICE_ROLE_KEY` Supabase ใส่ให้ฟังก์ชันเองอยู่แล้ว
 
 ```powershell
-supabase functions deploy ai-reply --no-verify-jwt
+supabase functions deploy ai-reply --no-verify-jwt --project-ref <ref>
 ```
+
+Supabase CLI รุ่นใหม่ใช้ฐานข้อมูลในเครื่องเป็นค่าเริ่มต้น จึงต้องใส่ `--remote` และ `--project-ref` ให้ไปที่โปรเจกต์บนคลาวด์
 
 ใช้ `--no-verify-jwt` เพราะฟังก์ชันตรวจโค้ด AI เอง (ไม่ใช้ JWT ของ Supabase)
 
