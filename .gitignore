@@ -3,3 +3,6 @@ dist/
 license-private.pem
 license-issued.csv
 owner-kit/
+
+# Supabase CLI cache (linked project, CLI version)
+supabase/.temp/
