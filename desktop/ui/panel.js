@@ -47,6 +47,9 @@ function renderBanner(status) {
   if (!status.extConnected) {
     banner.className = 'banner off';
     banner.textContent = 'Extension ไม่ได้เชื่อมต่อ ข้อความจะไม่มีชื่อลูกค้า';
+  } else if (status.blockedName) {
+    banner.className = 'banner warn';
+    banner.textContent = 'ชื่อในโน้ตมีคำไม่สุภาพ จะไม่ใส่ชื่อลงข้อความ แก้ชื่อในโน้ตก่อน';
   } else if (status.name) {
     banner.className = status.tag === 'none' ? 'banner warn' : 'banner ok';
     banner.textContent = `ลูกค้า: ${status.name}` + (status.tag === 'none' ? ' · ยังไม่ใส่แท็ก' : '');

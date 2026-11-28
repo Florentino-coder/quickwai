@@ -69,7 +69,7 @@ function renderStatus(status) {
   const extLabel = status.extConnected ? 'Extension เชื่อมต่อแล้ว' : 'Extension ไม่ได้เชื่อมต่อ';
   pill('extStatus', '● ' + extLabel, status.extConnected ? 'ok' : 'warn');
   pill('guideStatus', '● ' + extLabel, status.extConnected ? 'ok' : 'warn');
-  const customer = !status.extConnected ? '' : status.name ? `ลูกค้า: ${status.name}` : status.noteFound ? 'ไม่พบชื่อในโน๊ต' : 'ไม่พบแถบโน้ต';
+  const customer = !status.extConnected ? '' : status.blockedName ? 'ชื่อในโน้ตมีคำไม่สุภาพ ไม่ใส่ชื่อ' : status.name ? `ลูกค้า: ${status.name}` : status.noteFound ? 'ไม่พบชื่อในโน๊ต' : 'ไม่พบแถบโน้ต';
   pill('customer', customer, status.name ? 'info' : 'warn');
   pill('tagNote', status.extConnected && status.tag === 'none' ? 'ยังไม่ใส่แท็ก' : '', 'warn');
 
@@ -84,6 +84,7 @@ function renderStatus(status) {
   $('notice').textContent = notices.join(' · ');
 
   $('startWithWindows').checked = status.startWithWindows;
+  if (document.activeElement !== $('blockedWords')) $('blockedWords').value = status.blockedWords.join(', ');
   $('startNote').textContent = status.installed ? 'เปิดเองตอนเข้า Windows และอยู่ใน Tray' : 'มีผลเมื่อติดตั้งจากไฟล์ Setup';
 
   $('aboutMachine').textContent = status.machineId;
@@ -213,6 +214,7 @@ $('aboutBtn').onclick = () => $('about').showModal();
 $('closeAbout').onclick = () => $('about').close();
 $('copyMachine').onclick = () => qr.copy($('aboutMachine').textContent);
 $('startWithWindows').onchange = (event) => qr.setSettings({ startWithWindows: event.target.checked });
+$('blockedWords').onchange = (event) => qr.setSettings({ blockedWords: event.target.value.split(/[,\n]/) });
 $('openData').onclick = () => qr.openDataFolder();
 $('aiSave').onclick = async () => {
   const result = await qr.setAiCode($('aiCode').value);

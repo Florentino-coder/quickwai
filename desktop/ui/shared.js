@@ -46,11 +46,41 @@
   const INVISIBLE = /[\u200b-\u200f\u2060\ufeff]|\u00e2\u20ac[\u2039\u0152\u017d\u008b-\u008f\u201a-\u201e]|\u00ef\u00bb\u00bf/g;
   const cleanText = (text) => String(text || '').replace(INVISIBLE, '');
 
+  // Rude words that must never reach a customer as their name. Staff sometimes write what they think of a
+  // customer in the note; {ชื่อ} would then paste it into the reply. Shops add their own words in settings.
+  // Words that also appear inside ordinary names (for example กาก in กากี) are left out to avoid false alarms.
+  const RUDE_WORDS = [
+    'ควย', 'เหี้ย', 'เหี้ยม', 'เชี่ย', 'สัส', 'สัด', 'สัตว์', 'เย็ด', 'หี', 'แตด', 'หำ', 'ระยำ', 'จัญไร', 'ชาติหมา',
+    'ชิบหาย', 'ฉิบหาย', 'มึง', 'เสือก', 'ส้นตีน', 'ตีน', 'ดอกทอง', 'อีดอก', 'กะหรี่', 'อีตัว', 'แรด', 'ร่าน', 'ตอแหล',
+    'สถุน', 'เปรต', 'ไพร่', 'ห่า', 'พ่อง', 'แม่ง', 'ไอ้เวร', 'อีเวร', 'ฟาย', 'ควาย', 'โง่', 'ปัญญาอ่อน', 'บ้า', 'ขี้โกง',
+    'โกง', 'หลอกลวง', 'มิจฉาชีพ', 'แบล็คลิสต์', 'blacklist', 'ห้ามคุย', 'ห้ามตอบ',
+    'fuck', 'shit', 'bitch', 'dick', 'pussy', 'asshole', 'cunt', 'bastard', 'slut', 'whore', 'idiot', 'stupid',
+  ];
+
+  // Lower case, no spaces or marks between letters, no repeated letters: "ค ว ย", "ค.ว.ย" and "ควยยย" all match.
+  const squash = (text) => String(text || '').toLowerCase()
+    .replace(/[^a-z0-9\u0e00-\u0e7f]/g, '')
+    .replace(/(.)\1+/g, '$1');
+
+  // Ordinary words that hold a rude word inside them (บ้าน holds บ้า). They are taken out before the check.
+  const SAFE_WORDS = ['บ้าน', 'หีบ', 'ห่าน', 'สัดส่วน', 'โกงกาง', 'ตีนไก่', 'ตีนเป็ด', 'สัตวแพทย์', 'dickens', 'scunthorpe'];
+
+  // The first rude word in the name, or '' when there is none. extra holds the shop's own words.
+  function rudeWordIn(name, extra = []) {
+    let plain = squash(cleanText(name));
+    for (const safe of SAFE_WORDS) plain = plain.split(squash(safe)).join(' ');
+    if (!plain) return '';
+    return [...RUDE_WORDS, ...extra].find((word) => {
+      const w = squash(word);
+      return w && plain.includes(w);
+    })?.trim() || '';
+  }
+
   function hotkeyLabel(accelerator) {
     return (accelerator || '').replace('Control', 'Ctrl').replace('Super', 'Win').split('+').join(' + ');
   }
 
-  const api = { NAME_FIELD, EN, TH, toThaiLayout, searchReplies, needsName, fillName, hotkeyLabel, cleanText };
+  const api = { NAME_FIELD, EN, TH, toThaiLayout, searchReplies, needsName, fillName, hotkeyLabel, cleanText, rudeWordIn, RUDE_WORDS };
   root.QRShared = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -9,7 +9,7 @@ const { checkForUpdate } = require('./updater.js');
 const { verifyAi } = require('./license.js');
 const { askAi, enabled: aiEnabled } = require('./ai.js');
 const { createChannel } = require('./channel.js');
-const { fillName, cleanText } = require('./ui/shared.js');
+const { fillName, cleanText, rudeWordIn } = require('./ui/shared.js');
 const { createStats, summarize, cleanQuery } = require('./stats.js');
 const { normalizeShop, isEmptyShop, SUGGESTED_FACTS } = require('./shop.js');
 
@@ -319,9 +319,13 @@ function status() {
   const now = Date.now();
   for (const [key, tab] of tabs) if (now - tab.at > STALE_MS) tabs.delete(key);
   const current = tabs.get(activeTab) || [...tabs.values()].sort((a, b) => b.at - a.at)[0];
+  // A name with a rude word is never pasted; the reply goes out without a name, as when the note has none.
+  const noteName = current ? current.name : '';
+  const rudeWord = rudeWordIn(noteName, db.settings.blockedWords || []);
   return {
     extConnected: tabs.size > 0,
-    name: current ? current.name : '',
+    name: rudeWord ? '' : noteName,
+    blockedName: rudeWord ? noteName : '',
     noteFound: current ? current.noteFound : false,
     tag: current ? current.tag : 'unknown',
     chatFocused: [...tabs.values()].some((tab) => tab.focused),
@@ -333,6 +337,7 @@ function status() {
     machineId: MACHINE_ID,
     ai: aiState(),
     startWithWindows: db.settings.startWithWindows,
+    blockedWords: db.settings.blockedWords || [],
     installed: app.isPackaged,
     version: VERSION,
     updateReady,
@@ -723,8 +728,9 @@ ipcMain.handle('app:restart', restart);
 ipcMain.handle('update:check', runUpdateCheck);
 ipcMain.handle('data:export', exportData);
 ipcMain.handle('data:import', importData);
-ipcMain.handle('settings:set', (_event, { startWithWindows }) => {
-  db.settings.startWithWindows = !!startWithWindows;
+ipcMain.handle('settings:set', (_event, { startWithWindows, blockedWords }) => {
+  if (startWithWindows !== undefined) db.settings.startWithWindows = !!startWithWindows;
+  if (Array.isArray(blockedWords)) db.settings.blockedWords = blockedWords.map((w) => String(w).trim().slice(0, 40)).filter(Boolean).slice(0, 200);
   saveDb();
   applyLoginItem();
   refresh();
