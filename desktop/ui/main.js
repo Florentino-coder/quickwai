@@ -1,6 +1,5 @@
 const { searchReplies, hotkeyLabel, NAME_FIELD } = QRShared;
 const $ = (id) => document.getElementById(id);
-const DAY_MS = 86400000;
 const HOTKEY_HINT = 'ใช้ได้เฉพาะตอนหน้าแชท LINE OA อยู่ด้านหน้า กด Backspace เพื่อลบ';
 
 let replies = [];
@@ -84,17 +83,9 @@ function renderStatus(status) {
   if (status.failedHotkeys.length) notices.push(`Hotkey ใช้ไม่ได้: ${status.failedHotkeys.map(hotkeyLabel).join(', ')}`);
   $('notice').textContent = notices.join(' · ');
 
-  const expiry = status.license.ok ? new Date(status.license.expiresAt).toLocaleDateString('th-TH', { dateStyle: 'medium' }) : '-';
-  const daysLeft = status.license.ok ? Math.floor((status.license.expiresAt - Date.now()) / DAY_MS) : 0;
-  const expiring = status.license.ok && daysLeft <= status.expiryWarnDays;
-  pill('licenseNote', status.license.ok ? `ใช้ได้อีก ${daysLeft} วัน` : '', expiring ? 'warn' : 'plain');
-  $('expiryBar').hidden = !expiring;
-  $('expiryText').textContent = `โค้ดใช้งานจะหมด${daysLeft > 0 ? `ในอีก ${daysLeft} วัน` : 'วันนี้'} ส่งรหัสเครื่อง ${status.machineId} ให้ผู้ดูแลเพื่อต่ออายุ`;
   $('startWithWindows').checked = status.startWithWindows;
   $('startNote').textContent = status.installed ? 'เปิดเองตอนเข้า Windows และอยู่ใน Tray' : 'มีผลเมื่อติดตั้งจากไฟล์ Setup';
 
-  $('aboutUser').textContent = status.license.name || '-';
-  $('aboutExpiry').textContent = status.license.ok ? `${expiry} (เหลือ ${daysLeft} วัน)` : '-';
   $('aboutMachine').textContent = status.machineId;
   $('aboutVersion').textContent = status.version;
   $('aboutExt').textContent = extLabel.replace('Extension ', '');
@@ -213,12 +204,8 @@ $('q').oninput = render;
 // ---- settings and info ---------------------------------------------------
 
 $('aboutBtn').onclick = () => $('about').showModal();
-$('licenseNote').onclick = () => $('about').showModal();
 $('closeAbout').onclick = () => $('about').close();
 $('copyMachine').onclick = () => qr.copy($('aboutMachine').textContent);
-$('expiryCopy').onclick = () => qr.copy($('aboutMachine').textContent);
-$('expiryRenew').onclick = () => qr.openLicense();
-$('renewBtn').onclick = () => qr.openLicense();
 $('startWithWindows').onchange = (event) => qr.setSettings({ startWithWindows: event.target.checked });
 $('openData').onclick = () => qr.openDataFolder();
 $('importBtn').onclick = () => qr.importData();
@@ -240,6 +227,52 @@ $('updateBtn').onclick = async () => {
     qr.restart();
   }
 };
+
+// ---- stats -------------------------------------------------------------
+
+let statsDays = 7;
+
+// One bar per value; the tallest bar fills the row height.
+function bars(id, rows) {
+  const top = Math.max(1, ...rows.map((row) => row.count));
+  $(id).replaceChildren(...rows.map((row) => el('div', { className: 'barcol', title: `${row.title}: ${row.count} ครั้ง` },
+    el('div', { className: 'barfill', style: `height: ${Math.round((row.count / top) * 100)}%` }),
+    el('span', { textContent: row.label }))));
+}
+
+function ranks(id, rows, empty, onPick) {
+  $(id).replaceChildren(...(rows.length ? rows.map((row) => el('li', {},
+    onPick ? el('button', { className: 'link', textContent: row.text, onclick: () => onPick(row.text) }) : el('span', { textContent: row.text }),
+    el('span', { className: 'muted', textContent: `${row.count} ครั้ง` }))) : [el('li', { className: 'muted', textContent: empty })]));
+}
+
+async function renderStats() {
+  $('statsRange').replaceChildren(...[7, 30, 90].map((days) => el('button', {
+    className: 'chip' + (days === statsDays ? ' on' : ''),
+    textContent: `${days} วัน`,
+    onclick: () => { statsDays = days; renderStats(); },
+  })));
+  const s = await qr.getStats(statsDays);
+  $('statsSummary').textContent = s.uses
+    ? `ใช้ Reply ${s.uses} ครั้ง · ผ่าน Hotkey ${s.via.hotkey} · ผ่านค้นหาด่วน ${s.via.panel}`
+    : 'ยังไม่มีการใช้งานในช่วงนี้';
+  // Thirty or more days: label only some columns, so the labels stay readable.
+  const every = s.days > 7 ? Math.ceil(s.days / 10) : 1;
+  bars('statsDays', s.perDay.map((row, i) => {
+    const [, month, day] = row.day.split('-').map(Number);
+    return { count: row.count, title: `${day}/${month}`, label: i % every ? '' : `${day}/${month}` };
+  }));
+  bars('statsHours', s.perHour.map((count, hour) => ({ count, title: `${hour}:00-${hour}:59`, label: hour % 3 ? '' : String(hour) })));
+  ranks('statsTop', s.topReplies.map((row) => ({ text: row.name, count: row.count })), 'ยังไม่มีข้อมูล');
+  ranks('statsMiss', s.misses.map((row) => ({ text: row.query, count: row.count })), 'ไม่มี ดีมาก', (query) => {
+    $('stats').close();
+    openEditor(null);
+    $('name').value = query;
+  });
+}
+
+$('statsBtn').onclick = () => { renderStats(); $('stats').showModal(); };
+$('closeStats').onclick = () => $('stats').close();
 
 // ---- extension guide -----------------------------------------------------
 

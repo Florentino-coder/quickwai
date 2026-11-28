@@ -9,6 +9,11 @@ let step = 'list';
 let chosen = null;
 let chosenSet = null;
 let name = '';
+let via = 'panel';
+// Searches that found nothing go to the stats page once each time the panel opens, after typing stops.
+const MISS_WAIT_MS = 1500;
+let missTimer = null;
+let loggedMisses = new Set();
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -49,6 +54,11 @@ function renderBanner(status) {
 function renderList() {
   found = searchReplies(replies, $('pq').value, '');
   index = Math.min(index, Math.max(found.length - 1, 0));
+  clearTimeout(missTimer);
+  const query = $('pq').value.trim();
+  if (!found.length && query.length >= 2 && !loggedMisses.has(query)) {
+    missTimer = setTimeout(() => { loggedMisses.add(query); qr.logMiss(query); }, MISS_WAIT_MS);
+  }
   if (!found.length) {
     $('plist').replaceChildren(el('div', { className: 'item muted', textContent: 'ไม่พบ Reply' }));
     return;
@@ -102,7 +112,7 @@ function chooseSet(set, withImagePick) {
 }
 
 function finish(imageIds) {
-  qr.useReply({ id: chosen.id, setId: chosenSet.id, name, imageIds });
+  qr.useReply({ id: chosen.id, setId: chosenSet.id, name, imageIds, via });
 }
 
 // Alt is still down when an Alt hotkey opens the panel. Its default action would take the keyboard away.
@@ -151,6 +161,8 @@ $('pq').oninput = () => { index = 0; renderList(); };
 qr.onPanelOpen(({ status, replies: list, pickFor }) => {
   replies = list;
   name = status.name;
+  via = pickFor ? 'hotkey' : 'panel';
+  loggedMisses = new Set();
   index = 0;
   $('pq').value = '';
   renderBanner(status);

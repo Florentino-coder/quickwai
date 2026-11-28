@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>QuickWai - Florentino356</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="splash">
+  <img src="../assets/icon.png" alt="" width="48" height="48">
+  <div>
+    <b>QuickWai</b>
+    <div id="msg"></div>
+    <div class="bar"><span></span></div>
+  </div>
+  <script>
+    // The main process passes the message in the address, so this page needs no preload.
+    document.getElementById('msg').textContent = new URLSearchParams(location.search).get('msg') || '';
+  </script>
+</body>
+</html>

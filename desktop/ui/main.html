@@ -15,12 +15,6 @@
     <button id="extStatus" class="pill" title="ดูวิธีติดตั้ง Extension"></button>
   </div>
 
-  <div id="expiryBar" class="banner warn bar" hidden>
-    <span id="expiryText" class="grow"></span>
-    <button id="expiryCopy">คัดลอกรหัสเครื่อง</button>
-    <button id="expiryRenew">ใส่โค้ดใหม่</button>
-  </div>
-
   <header>
     <input id="q" type="search" placeholder="ค้นหา Reply" autofocus>
     <button id="add" class="primary">+ เพิ่ม Reply</button>
@@ -31,7 +25,7 @@
   <footer>
     <span class="muted">ค้นหาด่วน <kbd id="panelKey"></kbd></span>
     <span id="notice" class="grow"></span>
-    <span id="licenseNote" class="pill"></span>
+    <button id="statsBtn">สถิติ</button>
     <button id="aboutBtn">ตั้งค่าและข้อมูล</button>
   </footer>
 
@@ -64,10 +58,8 @@
   <dialog id="about">
     <h2>ตั้งค่าและข้อมูล</h2>
 
-    <h3>สิทธิ์ใช้งาน</h3>
+    <h3>เครื่องนี้</h3>
     <div class="rows">
-      <span>ผู้ใช้</span><span id="aboutUser"></span><span></span>
-      <span>ใช้ได้ถึง</span><span id="aboutExpiry"></span><button id="renewBtn" class="link">ใส่โค้ดใหม่</button>
       <span>รหัสเครื่อง</span><span><kbd id="aboutMachine"></kbd></span><button id="copyMachine" class="link">คัดลอก</button>
     </div>
 
@@ -92,6 +84,35 @@
       <span class="grow"></span>
       <button id="closeAbout" class="primary">ปิด</button>
     </div>
+  </dialog>
+
+  <dialog id="stats">
+    <div class="guidehead">
+      <h2>สถิติการใช้งาน</h2>
+      <span class="grow"></span>
+      <div id="statsRange" class="range"></div>
+    </div>
+    <p id="statsSummary" class="muted"></p>
+
+    <h3>ใช้ Reply ต่อวัน</h3>
+    <div id="statsDays" class="bars"></div>
+
+    <h3>ช่วงเวลาที่ใช้มาก</h3>
+    <div id="statsHours" class="bars hours"></div>
+
+    <div class="cols">
+      <div>
+        <h3>Reply ที่ใช้มากที่สุด</h3>
+        <ol id="statsTop" class="ranks"></ol>
+      </div>
+      <div>
+        <h3>ค้นหาแล้วไม่เจอ</h3>
+        <ol id="statsMiss" class="ranks"></ol>
+        <p class="muted">คลิกคำค้น เพื่อสร้าง Reply ใหม่จากคำนั้น</p>
+      </div>
+    </div>
+    <p class="muted">เก็บในเครื่องนี้ 90 วัน ไม่เก็บข้อความแชทหรือชื่อลูกค้า</p>
+    <div class="actions"><span class="grow"></span><button id="closeStats" class="primary">ปิด</button></div>
   </dialog>
 
   <dialog id="guide">

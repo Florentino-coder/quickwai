@@ -28,8 +28,7 @@ const SLIDES = [
 
   { part: P1, n: 1, text: `หาไฟล์ ${key('QuickWai-Setup')} ที่ผู้ดูแลส่งให้<br>กดเมาส์ซ้าย 2 ครั้งเร็วๆ ที่ไฟล์`, show: mock(`<div class="mock"><div class="body row"><img src="img/icon.png" width="44" height="44"><div><b>QuickWai-Setup</b><br><span style="color:#6b7280">Application</span></div></div></div>`) },
   { part: P1, n: 2, text: `ขึ้นหน้าต่างสีฟ้า ไม่ต้องตกใจ<br>กด ${btn('More info')} ก่อน<br>แล้วกด ${btn('Run anyway')}`, show: mock(`<div class="mock blue"><div class="body"><div style="font-size:17px;margin-bottom:6px">Windows protected your PC</div><div>Microsoft Defender SmartScreen prevented an unrecognized app from starting. <u class="hl">More info</u></div><div style="text-align:right;margin-top:16px"><span class="winbtn hl">Run anyway</span><span class="winbtn">Don't run</span></div></div></div>`) },
-  { part: P1, n: 3, text: `โปรแกรมเปิดเอง<br>กด ${btn('คัดลอกรหัสเครื่อง')}<br>ส่งรหัสและชื่อของคุณให้ผู้ดูแลทาง LINE`, show: img('license') },
-  { part: P1, n: 4, text: `ผู้ดูแลส่งโค้ดกลับมา<br>วางโค้ดในช่อง กด ${btn('เริ่มใช้งาน')}<br><small>ป้ายสีเหลืองมุมขวาบน เป็นเรื่องปกติ</small>`, show: img('main-off') },
+  { part: P1, n: 3, text: `โปรแกรมตรวจอัปเดต แล้วเปิดหน้าหลักเอง<br><small>ป้ายสีเหลืองมุมขวาบน เป็นเรื่องปกติ</small>`, show: img('main-off') },
 
   { part: P2, n: 1, text: `ในโปรแกรม กดป้ายสีเหลือง ${btn('Extension ไม่ได้เชื่อมต่อ')}<br>หน้าต่างนี้ขึ้นมา เปิดค้างไว้`, show: img('ext-guide') },
   { part: P2, n: 2, text: `เปิด Chrome<br>พิมพ์ ${key('chrome://extensions')} ในช่องบนสุด กด Enter<br>เปิดสวิตช์ ${btn('Developer mode')} มุมขวาบน`, show: mock(`<div class="mock"><div class="bar"><span class="url hl">chrome://extensions</span></div><div class="body row"><b>Extensions</b><span class="grow"></span><span class="hl">Developer mode <span class="toggle"></span></span></div></div>`) },
@@ -51,7 +50,7 @@ const SLIDES = [
   { part: P5, n: 2, text: `อ่านตรวจข้อความ<br>กด ${key('Enter')} เพื่อส่ง<br>ถ้ามีรูป กดปุ่มสีเขียว ${btn('ส่ง')}`, show: mock(`<div class="mock" style="max-width:420px"><div class="body"><b>ต้องการส่งไฟล์ในห้องแชทนี้หรือไม่</b><div class="row" style="margin-top:12px;gap:8px"><span style="width:64px;height:64px;border-radius:8px;background:#fde9a8;display:inline-block"></span><span style="width:64px;height:64px;border-radius:8px;background:#c9dcfb;display:inline-block"></span></div><div style="text-align:right;margin-top:12px"><span class="mbtn" style="color:#1f2933;border-radius:6px">ยกเลิก</span> <span class="mbtn green hl">ส่ง</span></div></div></div>`) },
   { part: P5, n: 3, text: `Hotkey ที่มีหลายชุด:<br>กด Hotkey แล้วปล่อยมือ<br>กดเลข ${key('1')} ${key('2')} ${key('3')} เพื่อเลือกชุด<br><small>หรือกดลูกศร แล้วกด Enter</small>`, show: img('sets-panel') },
   { part: P5, n: 4, text: `จำ Hotkey ไม่ได้:<br>กด ${key('Ctrl')} ค้างไว้ แล้วกด ${key('Space')}<br>พิมพ์คำค้น แล้วกด ${key('Enter')}`, show: img('panel') },
-  { part: P5, n: 5, text: `${btn('ตั้งค่าและข้อมูล')}:<br>ตรวจอัปเดต ต่ออายุโค้ด<br>ส่งข้อความให้เพื่อน และออกจากโปรแกรม`, show: img('about') },
+  { part: P5, n: 5, text: `${btn('ตั้งค่าและข้อมูล')}:<br>ตรวจอัปเดต ดูรหัสเครื่อง<br>ส่งข้อความให้เพื่อน และออกจากโปรแกรม`, show: img('about') },
 
   { cover: true, title: 'พร้อมใช้งาน', text: 'กดกากบาท โปรแกรมยังทำงานอยู่<br>ไอคอนอยู่มุมขวาล่างของจอ ใกล้นาฬิกา<br>ติดปัญหา ถ่ายรูปหน้าจอส่งให้ผู้ดูแล' },
 ];

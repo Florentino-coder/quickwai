@@ -113,7 +113,7 @@ body.panel { background: var(--card); border: 1px solid #b8bec8; overflow: hidde
 .pill { padding: 3px 12px; border-radius: 999px; border: 0; font-size: 13px; white-space: nowrap; }
 .pill.info { background: var(--accent-bg); color: var(--accent); }
 .pill.plain { background: var(--bg); color: var(--muted); }
-button.pill, #licenseNote { cursor: pointer; }
+button.pill { cursor: pointer; }
 .card .meta { margin-top: 4px; font-size: 12px; color: var(--muted); }
 .card kbd { min-width: 76px; text-align: center; }
 .card kbd.none { color: var(--muted); border-style: dashed; background: none; }
@@ -122,3 +122,26 @@ button.pill, #licenseNote { cursor: pointer; }
 dialog h3 { margin: 16px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
 .rows { display: grid; grid-template-columns: 130px 1fr auto; gap: 8px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .rows > :nth-child(3n + 1) { color: var(--muted); font-size: 13px; }
+
+/* Startup window shown while the app checks for an update. */
+body.splash { flex-direction: row; align-items: center; justify-content: center; gap: 16px; padding: 20px; background: var(--card); border: 1px solid var(--line); -webkit-app-region: drag; user-select: none; }
+body.splash b { font-size: 16px; }
+body.splash #msg { color: var(--muted); font-size: 13px; }
+body.splash .bar { width: 200px; height: 4px; margin-top: 8px; border-radius: 2px; background: var(--accent-bg); overflow: hidden; }
+body.splash .bar span { display: block; width: 40%; height: 100%; background: var(--accent); animation: slide 1.2s ease-in-out infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { body.splash .bar span { animation: none; width: 100%; } }
+
+/* Stats dialog */
+#stats { width: min(680px, 92vw); }
+#stats .guidehead { display: flex; align-items: center; gap: 8px; }
+.range { display: flex; gap: 6px; }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 110px; padding: 4px 0; }
+.barcol { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 0; }
+.barfill { width: 100%; min-height: 2px; background: var(--accent); border-radius: 3px 3px 0 0; }
+.barcol span { font-size: 11px; color: var(--muted); height: 16px; white-space: nowrap; }
+.bars.hours { height: 80px; }
+.ranks { margin: 0; padding-left: 20px; }
+.ranks li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.ranks li::marker { color: var(--muted); }
+.ranks li.muted { list-style: none; margin-left: -20px; }

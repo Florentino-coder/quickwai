@@ -5,10 +5,10 @@ const http = require('http');
 const crypto = require('crypto');
 const readline = require('readline');
 const { spawn, execFileSync } = require('child_process');
-const license = require('./license.js');
 const { checkForUpdate } = require('./updater.js');
 const { createChannel } = require('./channel.js');
 const { fillName } = require('./ui/shared.js');
+const { createStats, summarize, cleanQuery } = require('./stats.js');
 
 // QUICKWAI_PORT lets a development copy run next to the installed app.
 const PORT = Number(process.env.QUICKWAI_PORT) || 38457;
@@ -18,20 +18,16 @@ const ASSETS = path.join(__dirname, 'assets');
 const ICON = path.join(ASSETS, 'icon.png');
 const VERSION = process.env.QR_VERSION || '0.0.0';
 const UPDATE_CHECK_MS = 24 * 3600000;
+const STARTUP_CHECK_MS = 10000;
 const STALE_MS = 4000;
 const PASTE_GAP_MS = 450;
 const FOCUS_WAIT_MS = 300;
 const WINDOW_TITLE = 'QuickWai - Florentino356';
-const EXPIRY_WARN_DAYS = 7;
 // Windows starts the app with this flag at sign-in; the app then stays in the tray.
 const START_HIDDEN = process.argv.includes('--hidden');
 
 let mainWindow = null;
-let licenseWindow = null;
-let locked = true;
-let licenseState = { ok: false, reason: '' };
 let updateReady = '';
-let startingUp = true;
 let panel = null;
 let tray = null;
 let quitting = false;
@@ -76,6 +72,7 @@ const SEED = {
 };
 
 let db = null;
+let stats = null;
 
 // Every reply holds one or more message sets. text and images mirror the first set for older readers.
 function normalizeReply(reply) {
@@ -118,11 +115,9 @@ function repliesForUi() {
   });
 }
 
-// ---- license -------------------------------------------------------------
+// ---- machine ID ----------------------------------------------------------
 
-const licenseFile = () => path.join(dataDir(), 'license.json');
-const DAY_MS = 86400000;
-
+// A short ID for this computer, shown in settings and used as the shop ID in the usage log.
 function machineId() {
   try {
     const out = execFileSync('reg', ['query', 'HKLM\\SOFTWARE\\Microsoft\\Cryptography', '/v', 'MachineGuid'], { encoding: 'utf8', windowsHide: true });
@@ -135,87 +130,48 @@ function machineId() {
 
 const MACHINE_ID = machineId();
 
-function readLicenseFile() {
-  try { return JSON.parse(fs.readFileSync(licenseFile(), 'utf8')); } catch { return {}; }
-}
-
-// Checks the saved code (or a new one). A valid new code is saved.
-function checkLicense(newCode) {
-  const saved = readLicenseFile();
-  const code = newCode || saved.code;
-  const now = Date.now();
-  let result;
-  try {
-    const publicKey = fs.readFileSync(path.join(__dirname, 'license-public.pem'), 'utf8');
-    result = code ? license.verify(publicKey, code, MACHINE_ID, now) : { ok: false, reason: '' };
-  } catch {
-    result = { ok: false, reason: 'ไม่พบไฟล์ license-public.pem' };
-  }
-  // A clock set back more than a day would stretch an expired code.
-  if (result.ok && saved.lastSeen && now + DAY_MS < saved.lastSeen) {
-    result = { ...result, ok: false, reason: 'นาฬิกาเครื่องย้อนหลัง ตั้งเวลาให้ถูกแล้วเปิดโปรแกรมใหม่' };
-  }
-  if (result.ok || !newCode) {
-    fs.writeFileSync(licenseFile(), JSON.stringify({ code: result.ok ? code : saved.code, lastSeen: Math.max(saved.lastSeen || 0, now) }));
-  }
-  return result;
-}
-
-function applyLicense(result) {
-  licenseState = result;
-  locked = !result.ok;
-  if (locked) {
-    if (panel) panel.hide();
-    if (mainWindow) mainWindow.hide();
-    showLicenseWindow();
-  } else {
-    if (licenseWindow) licenseWindow.destroy();
-    licenseWindow = null;
-    if (mainWindow && !(startingUp && START_HIDDEN)) showMainWindow();
-  }
-  startingUp = false;
-  syncPanelHotkey();
-  refresh();
-  notifyExpiry();
-}
-
-const daysLeft = () => Math.floor((licenseState.expiresAt - Date.now()) / DAY_MS);
-
-// One Windows notification per day while the code is close to its end.
-function notifyExpiry() {
-  const today = new Date().toDateString();
-  if (!licenseState.ok || daysLeft() > EXPIRY_WARN_DAYS || db.settings.expiryNoticeOn === today) return;
-  db.settings.expiryNoticeOn = today;
-  saveDb();
-  const when = daysLeft() > 0 ? `ในอีก ${daysLeft()} วัน` : 'วันนี้';
-  new Notification({ title: 'QuickWai', body: `โค้ดใช้งานจะหมด${when} ส่งรหัสเครื่อง ${MACHINE_ID} ให้ผู้ดูแลเพื่อต่ออายุ` }).show();
-}
-
-function showLicenseWindow() {
-  if (licenseWindow) return licenseWindow.show();
-  licenseWindow = new BrowserWindow({ width: 460, height: 500, resizable: false, title: WINDOW_TITLE, icon: ICON, autoHideMenuBar: true, webPreferences });
-  licenseWindow.loadFile(path.join(__dirname, 'ui', 'license.html'));
-  licenseWindow.on('closed', () => {
-    licenseWindow = null;
-    if (locked) quit();
-  });
-}
-
 // ---- updates -------------------------------------------------------------
+
+const fetchUpdate = () => checkForUpdate({
+  currentVersion: VERSION,
+  publicKey: fs.readFileSync(path.join(__dirname, 'license-public.pem'), 'utf8'),
+  updatesDir: path.join(dataDir(), 'updates'),
+});
 
 async function runUpdateCheck() {
   if (updateReady) return { status: 'updated', version: updateReady };
-  const result = await checkForUpdate({
-    currentVersion: VERSION,
-    publicKey: fs.readFileSync(path.join(__dirname, 'license-public.pem'), 'utf8'),
-    updatesDir: path.join(dataDir(), 'updates'),
-  });
+  const result = await fetchUpdate();
   if (result.status === 'updated') {
     updateReady = result.version;
     new Notification({ title: 'QuickWai', body: `อัปเดต ${result.version} พร้อมแล้ว ปิดแล้วเปิดโปรแกรมใหม่เพื่อใช้` }).show();
     refresh();
   }
   return result;
+}
+
+// Every start checks for an update before the app opens. A found update is installed and the app
+// starts again on it. No internet, an error or a slow answer never blocks the start: after
+// STARTUP_CHECK_MS the app opens on the current version, and the regular check tries again later.
+// A start at Windows sign-in (--hidden) checks too, without the window.
+async function startupUpdateCheck() {
+  let splash = null;
+  const say = (msg) => splash && !splash.isDestroyed() && splash.loadFile(path.join(__dirname, 'ui', 'splash.html'), { query: { msg } });
+  if (!START_HIDDEN) {
+    splash = new BrowserWindow({ width: 380, height: 130, frame: false, resizable: false, center: true, title: WINDOW_TITLE, icon: ICON, webPreferences: { contextIsolation: true, nodeIntegration: false } });
+    splash.removeMenu();
+    say(`กำลังตรวจสอบอัปเดต (เวอร์ชัน ${VERSION})`);
+  }
+  const timeout = sleep(STARTUP_CHECK_MS).then(() => ({ status: 'timeout' }));
+  const result = await Promise.race([fetchUpdate(), timeout]);
+  if (result.status === 'updated') {
+    say(`ติดตั้งอัปเดต ${result.version} แล้ว กำลังเปิดโปรแกรมใหม่`);
+    await sleep(800);
+    app.relaunch({ args: process.argv.slice(1) });
+    app.exit(0);
+    return true;
+  }
+  if (splash) splash.destroy();
+  return false;
 }
 
 // ---- export / import -----------------------------------------------------
@@ -331,9 +287,7 @@ function status() {
     failedHotkeys,
     panelHotkey: PANEL_HOTKEY,
     startedAt,
-    license: licenseState,
     machineId: MACHINE_ID,
-    expiryWarnDays: EXPIRY_WARN_DAYS,
     startWithWindows: db.settings.startWithWindows,
     installed: app.isPackaged,
     version: VERSION,
@@ -405,7 +359,8 @@ function askHelper(command) {
 
 // ---- paste ---------------------------------------------------------------
 
-async function useReply(id, name, imageIds, target, setId) {
+// via is 'hotkey' or 'panel', for the stats page.
+async function useReply(id, name, imageIds, target, setId, via = 'panel') {
   const reply = db.replies.find((r) => r.id === id);
   if (!reply) return;
   const set = reply.sets.find((s) => s.id === setId) || reply.sets[0];
@@ -432,6 +387,7 @@ async function useReply(id, name, imageIds, target, setId) {
   if (before) setTimeout(() => { try { clipboard.writeText(before); } catch {} }, 1500);
   reply.lastUsedAt = Date.now();
   reply.usageCount = (reply.usageCount || 0) + 1;
+  stats.log('reply_used', { replyId: reply.id, setId: set.id, via });
   saveDb();
   sendData();
 }
@@ -449,12 +405,12 @@ async function onReplyHotkey(id) {
   // Several message sets: the user picks one from a list first.
   if (reply.sets.length > 1) return openPanel({ pickFor: id, target });
   // A missing name never blocks the paste; fillName drops the field.
-  useReply(id, status().name, null, target);
+  useReply(id, status().name, null, target, null, 'hotkey');
 }
 
 // Reply hotkeys are live only while the LINE OA chat tab has focus, so they do not take keys from other apps.
 function syncHotkeys() {
-  const wanted = !paused && !locked && status().chatFocused
+  const wanted = !paused && status().chatFocused
     ? db.replies.filter((r) => r.hotkey).map((r) => `${r.hotkey}|${r.id}`)
     : [];
   if (wanted.join() === registeredHotkeys.join()) return;
@@ -472,7 +428,7 @@ function syncHotkeys() {
 
 function syncPanelHotkey() {
   globalShortcut.unregister(PANEL_HOTKEY);
-  if (!paused && !locked) globalShortcut.register(PANEL_HOTKEY, () => openPanel());
+  if (!paused) globalShortcut.register(PANEL_HOTKEY, () => openPanel());
 }
 
 // ---- windows -------------------------------------------------------------
@@ -504,7 +460,6 @@ function createPanel() {
 
 // pickFor opens the panel on the message sets of one reply, next to the mouse pointer.
 async function openPanel({ pickFor, target } = {}) {
-  if (locked) return;
   if (panel.isVisible()) return panel.hide();
   panelTarget = target || (await askHelper('fg'));
   // An Alt hotkey is still held here. A window that opens under a held Alt does not get the keyboard,
@@ -526,7 +481,6 @@ async function openPanel({ pickFor, target } = {}) {
 }
 
 function showMainWindow() {
-  if (locked) return showLicenseWindow();
   mainWindow.show();
   mainWindow.focus();
 }
@@ -630,10 +584,22 @@ ipcMain.handle('image:add', async () => {
   });
 });
 
-ipcMain.handle('panel:use', async (_event, { id, setId, name, imageIds }) => {
+ipcMain.handle('panel:use', async (_event, { id, setId, name, imageIds, via }) => {
   panel.hide();
   await sleep(60);
-  await useReply(id, String(name || '').trim(), imageIds || null, panelTarget, setId);
+  await useReply(id, String(name || '').trim(), imageIds || null, panelTarget, setId, via === 'hotkey' ? 'hotkey' : 'panel');
+});
+
+ipcMain.handle('stats:miss', (_event, query) => {
+  const clean = cleanQuery(query);
+  if (clean.length >= 2) stats.log('search_miss', { query: clean });
+});
+
+ipcMain.handle('stats:get', (_event, days) => {
+  const summary = summarize(stats.read(), { days: [7, 30, 90].includes(days) ? days : 7 });
+  const names = new Map(db.replies.map((r) => [r.id, r.name]));
+  summary.topReplies = summary.topReplies.map((row) => ({ ...row, name: names.get(row.replyId) || '(ลบแล้ว)' }));
+  return summary;
 });
 
 ipcMain.handle('panel:hide', () => panel.hide());
@@ -642,19 +608,11 @@ ipcMain.handle('app:restart', restart);
 ipcMain.handle('update:check', runUpdateCheck);
 ipcMain.handle('data:export', exportData);
 ipcMain.handle('data:import', importData);
-ipcMain.handle('license:info', () => ({ machineId: MACHINE_ID, reason: licenseState.reason, locked }));
-ipcMain.handle('license:open', showLicenseWindow);
-ipcMain.handle('license:close', () => (locked ? quit() : licenseWindow && licenseWindow.close()));
 ipcMain.handle('settings:set', (_event, { startWithWindows }) => {
   db.settings.startWithWindows = !!startWithWindows;
   saveDb();
   applyLoginItem();
   refresh();
-});
-ipcMain.handle('license:activate', (_event, code) => {
-  const result = checkLicense(String(code));
-  if (result.ok) applyLicense(result);
-  return result;
 });
 ipcMain.handle('data:openFolder', () => shell.openPath(dataDir()));
 ipcMain.handle('clip:copy', (_event, text) => clipboard.writeText(String(text)));
@@ -664,9 +622,13 @@ ipcMain.handle('clip:copy', (_event, text) => clipboard.writeText(String(text)))
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', showMainWindow);
-  app.whenReady().then(() => {
+  // During the startup update check the windows do not exist yet.
+  app.on('second-instance', () => mainWindow && showMainWindow());
+  app.whenReady().then(async () => {
+    if (await startupUpdateCheck()) return;
     loadDb();
+    stats = createStats(path.join(dataDir(), 'events.jsonl'), MACHINE_ID);
+    stats.prune();
     applyLoginItem();
     syncExtension();
     startHelper();
@@ -675,17 +637,12 @@ if (!app.requestSingleInstanceLock()) {
     createPanel();
     tray = new Tray(trayIcon(false));
     tray.on('click', showMainWindow);
-    applyLicense(checkLicense());
+    if (!START_HIDDEN) showMainWindow();
+    syncPanelHotkey();
+    refresh();
     setInterval(refresh, 1000);
     setTimeout(runUpdateCheck, 60000);
     setInterval(runUpdateCheck, UPDATE_CHECK_MS);
-    // Lock the app when the code expires while it is running.
-    setInterval(() => {
-      if (locked) return;
-      const result = checkLicense();
-      if (!result.ok) applyLicense(result);
-      else notifyExpiry();
-    }, 3600000);
   });
   app.on('window-all-closed', () => {});
   app.on('will-quit', () => {
