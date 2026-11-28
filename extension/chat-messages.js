@@ -25,7 +25,8 @@
 
   // Removes data that can identify a person. Amounts such as "2,000" or "500 บาท" stay.
   function redact(text) {
-    let out = String(text || '');
+    // Zero-width characters and their garbled form ("â€‹" for U+200B) carry no meaning for the AI.
+    let out = String(text || '').replace(/[\u200b-\u200f\u2060\ufeff]|\u00e2\u20ac[\u2039\u0152\u017d\u008b-\u008f\u201a-\u201e]|\u00ef\u00bb\u00bf/g, '');
     for (const [pattern, label] of RULES) out = out.replace(pattern, label);
     return out.replace(/[ \t]+/g, ' ').trim().slice(0, MAX_CHARS);
   }

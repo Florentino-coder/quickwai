@@ -42,11 +42,15 @@
       .split('\n').map((line) => line.trim()).join('\n');
   }
 
+  // Zero-width characters and their garbled form ("â€‹" for U+200B). Never pasted into a chat.
+  const INVISIBLE = /[\u200b-\u200f\u2060\ufeff]|\u00e2\u20ac[\u2039\u0152\u017d\u008b-\u008f\u201a-\u201e]|\u00ef\u00bb\u00bf/g;
+  const cleanText = (text) => String(text || '').replace(INVISIBLE, '');
+
   function hotkeyLabel(accelerator) {
     return (accelerator || '').replace('Control', 'Ctrl').replace('Super', 'Win').split('+').join(' + ');
   }
 
-  const api = { NAME_FIELD, EN, TH, toThaiLayout, searchReplies, needsName, fillName, hotkeyLabel };
+  const api = { NAME_FIELD, EN, TH, toThaiLayout, searchReplies, needsName, fillName, hotkeyLabel, cleanText };
   root.QRShared = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

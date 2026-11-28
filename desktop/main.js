@@ -9,7 +9,7 @@ const { checkForUpdate } = require('./updater.js');
 const { verifyAi } = require('./license.js');
 const { askAi, enabled: aiEnabled } = require('./ai.js');
 const { createChannel } = require('./channel.js');
-const { fillName } = require('./ui/shared.js');
+const { fillName, cleanText } = require('./ui/shared.js');
 const { createStats, summarize, cleanQuery } = require('./stats.js');
 const { normalizeShop, isEmptyShop, SUGGESTED_FACTS } = require('./shop.js');
 
@@ -410,7 +410,7 @@ async function useReply(id, name, imageIds, target, setId, via = 'panel') {
   if (!reply) return;
   const set = reply.sets.find((s) => s.id === setId) || reply.sets[0];
   await focusChat();
-  const text = fillName(set.text || '', name).trim();
+  const text = cleanText(fillName(set.text || '', cleanText(name))).trim();
   const images = set.images.filter((img) => !imageIds || imageIds.includes(img.id));
   const before = clipboard.readText();
   let pasted = 0;
@@ -441,7 +441,7 @@ async function useReply(id, name, imageIds, target, setId, via = 'panel') {
 async function pasteText(text, target) {
   await focusChat();
   const before = clipboard.readText();
-  clipboard.writeText(text);
+  clipboard.writeText(cleanText(text));
   if ((await askHelper(`paste ${target}`)) !== 'ok') return pasteFailed('ข้อความอยู่ใน Clipboard แล้ว กด Ctrl + V เอง');
   if (before) setTimeout(() => { try { clipboard.writeText(before); } catch {} }, 1500);
 }
