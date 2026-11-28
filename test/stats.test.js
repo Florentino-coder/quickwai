@@ -52,3 +52,9 @@ test('the log appends lines, skips broken ones and prunes old events', () => {
   assert.equal(left.length, 1);
   assert.equal(left[0].data.replyId, 'r1');
 });
+
+test('summarize counts AI suggestions, picks and misses', () => {
+  const ev = (event, data) => ({ shopId: 'A', ts: NOW - 1000, event, data });
+  const s = summarize([ev('ai_suggest', { miss: false }), ev('ai_suggest', { miss: true }), ev('ai_pick', { kind: 'draft' })], { days: 7, now: NOW });
+  assert.deepEqual(s.ai, { suggested: 2, picked: 1, misses: 1 });
+});

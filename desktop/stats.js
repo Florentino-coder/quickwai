@@ -63,6 +63,7 @@ function summarize(events, { days = 7, now = Date.now(), limit = 10 } = {}) {
   const replies = new Map();
   const misses = new Map();
   const via = { hotkey: 0, panel: 0 };
+  const ai = { suggested: 0, picked: 0, misses: 0 };
   let uses = 0;
 
   for (const e of events) {
@@ -74,6 +75,11 @@ function summarize(events, { days = 7, now = Date.now(), limit = 10 } = {}) {
       perHour[new Date(e.ts).getHours()]++;
       replies.set(e.data.replyId, (replies.get(e.data.replyId) || 0) + 1);
       if (e.data.via in via) via[e.data.via]++;
+    } else if (e.event === 'ai_suggest') {
+      ai.suggested++;
+      if (e.data.miss) ai.misses++;
+    } else if (e.event === 'ai_pick') {
+      ai.picked++;
     } else if (e.event === 'search_miss') {
       const query = cleanQuery(e.data.query).toLowerCase();
       if (query) misses.set(query, (misses.get(query) || 0) + 1);
@@ -84,6 +90,7 @@ function summarize(events, { days = 7, now = Date.now(), limit = 10 } = {}) {
     days,
     uses,
     via,
+    ai,
     perDay: [...perDay.entries()].map(([day, count]) => ({ day, count })),
     perHour,
     topReplies: countTop(replies, limit).map(([replyId, count]) => ({ replyId, count })),

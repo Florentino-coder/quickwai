@@ -6,9 +6,12 @@ const crypto = require('crypto');
 const readline = require('readline');
 const { spawn, execFileSync } = require('child_process');
 const { checkForUpdate } = require('./updater.js');
+const { verifyAi } = require('./license.js');
+const { askAi, enabled: aiEnabled } = require('./ai.js');
 const { createChannel } = require('./channel.js');
 const { fillName } = require('./ui/shared.js');
 const { createStats, summarize, cleanQuery } = require('./stats.js');
+const { normalizeShop, isEmptyShop, SUGGESTED_FACTS } = require('./shop.js');
 
 // QUICKWAI_PORT lets a development copy run next to the installed app.
 const PORT = Number(process.env.QUICKWAI_PORT) || 38457;
@@ -91,6 +94,7 @@ function loadDb() {
     saveDb();
   }
   db.settings = { startWithWindows: true, ...db.settings };
+  db.shop = normalizeShop(db.shop, db.shop);
   db.replies.forEach(normalizeReply);
 }
 
@@ -129,6 +133,19 @@ function machineId() {
 }
 
 const MACHINE_ID = machineId();
+
+// ---- AI code ---------------------------------------------------------------
+
+// The public key checks AI codes here; the AI server checks them again with the same key.
+const PUBLIC_KEY = fs.readFileSync(path.join(__dirname, 'license-public.pem'), 'utf8');
+// Answers left today, as the AI server last reported them. Unknown until the first AI answer.
+let aiRemaining = null;
+
+function aiState() {
+  if (!db.settings.aiCode) return { ok: false, reason: '' };
+  const result = verifyAi(PUBLIC_KEY, db.settings.aiCode, MACHINE_ID);
+  return { ok: result.ok, reason: result.reason || '', name: result.name, expiresAt: result.expiresAt, quota: result.quota, remaining: aiRemaining };
+}
 
 // ---- updates -------------------------------------------------------------
 
@@ -185,6 +202,7 @@ async function exportData() {
     format: 'quickreply-pack',
     version: 1,
     categories: db.categories,
+    shop: db.shop,
     replies: db.replies.map((r) => ({
       ...r,
       lastUsedAt: 0,
@@ -244,6 +262,18 @@ async function importData() {
     else db.replies.push(reply);
   }
   for (const category of pack.categories || []) if (!db.categories.includes(category)) db.categories.push(String(category));
+  // Shop data in the pack replaces this shop's data only when the user says so.
+  if (!isEmptyShop(pack.shop)) {
+    const incoming = normalizeShop(pack.shop);
+    const keep = isEmptyShop(db.shop) ? { response: 0 } : await dialog.showMessageBox(mainWindow, {
+      type: 'question',
+      message: `ไฟล์นี้มีข้อมูลร้าน ${incoming.facts.length} หัวข้อ และสินค้า ${incoming.products.length} รายการ`,
+      detail: 'ใช้ข้อมูลร้านจากไฟล์แทนของเดิมไหม',
+      buttons: ['ใช้ของในไฟล์', 'เก็บของเดิม'],
+      cancelId: 1,
+    });
+    if (keep.response === 0) db.shop = incoming;
+  }
   saveDb();
   sendData();
   refresh();
@@ -301,6 +331,7 @@ function status() {
     panelHotkey: PANEL_HOTKEY,
     startedAt,
     machineId: MACHINE_ID,
+    ai: aiState(),
     startWithWindows: db.settings.startWithWindows,
     installed: app.isPackaged,
     version: VERSION,
@@ -406,6 +437,15 @@ async function useReply(id, name, imageIds, target, setId, via = 'panel') {
   sendData();
 }
 
+// Pastes one text, such as an AI draft, into the chat box. Like useReply, it never presses Enter.
+async function pasteText(text, target) {
+  await focusChat();
+  const before = clipboard.readText();
+  clipboard.writeText(text);
+  if ((await askHelper(`paste ${target}`)) !== 'ok') return pasteFailed('ข้อความอยู่ใน Clipboard แล้ว กด Ctrl + V เอง');
+  if (before) setTimeout(() => { try { clipboard.writeText(before); } catch {} }, 1500);
+}
+
 function pasteFailed(detail) {
   new Notification({ title: 'QuickWai: วางไม่สำเร็จ', body: detail || 'กลับไปที่หน้าต่างแชทแล้วลองใหม่' }).show();
 }
@@ -473,6 +513,29 @@ function createPanel() {
 }
 
 // pickFor opens the panel on the message sets of one reply, next to the mouse pointer.
+// Each panel opening gets a number. An AI answer for an earlier opening is dropped.
+let panelSeq = 0;
+
+// Asks the AI while the panel is open: reads the chat, sends it with the shop data and replies, shows the answer.
+// Runs only with a valid AI code, a configured server and the extension connected; otherwise the panel works as before.
+async function suggestWithAi() {
+  const seq = ++panelSeq;
+  const send = (payload) => { if (seq === panelSeq && panel.isVisible()) panel.webContents.send('panel:ai', payload); };
+  if (!aiEnabled() || !aiState().ok || !status().extConnected) return;
+  send({ state: 'loading' });
+  const messages = await readChat();
+  if (!messages || !messages.some((m) => m.from === 'customer')) return send({ state: 'off', message: 'ไม่พบข้อความลูกค้าในแชทนี้' });
+  const answer = await askAi({ code: db.settings.aiCode, machineId: MACHINE_ID, messages, shop: db.shop, replies: db.replies });
+  if (!answer.ok) return send({ state: 'error', message: answer.error });
+  const result = answer.result;
+  if (result.remaining != null) {
+    aiRemaining = result.remaining;
+    refresh();
+  }
+  stats.log('ai_suggest', { intent: result.intent, miss: result.miss, count: result.setIds.length });
+  send({ state: 'done', ...result, draft: fillName(result.draft, status().name) });
+}
+
 async function openPanel({ pickFor, target } = {}) {
   if (panel.isVisible()) return panel.hide();
   panelTarget = target || (await askHelper('fg'));
@@ -492,6 +555,7 @@ async function openPanel({ pickFor, target } = {}) {
   panel.webContents.focus();
   const handle = panel.getNativeWindowHandle();
   await askHelper(`focus ${handle.length >= 8 ? handle.readBigUInt64LE(0) : handle.readUInt32LE(0)}`);
+  if (!pickFor) suggestWithAi();
 }
 
 function showMainWindow() {
@@ -604,6 +668,32 @@ ipcMain.handle('panel:use', async (_event, { id, setId, name, imageIds, via }) =
   await useReply(id, String(name || '').trim(), imageIds || null, panelTarget, setId, via === 'hotkey' ? 'hotkey' : 'panel');
 });
 
+// An empty code removes the saved one. Only a code that checks out is saved.
+ipcMain.handle('ai:setCode', (_event, code) => {
+  const clean = String(code || '').trim();
+  if (!clean) {
+    delete db.settings.aiCode;
+    saveDb();
+    refresh();
+    return { ok: false, reason: '' };
+  }
+  const result = verifyAi(PUBLIC_KEY, clean, MACHINE_ID);
+  if (result.ok) {
+    db.settings.aiCode = result.code;
+    aiRemaining = null;
+    saveDb();
+    refresh();
+  }
+  return { ok: result.ok, reason: result.reason || '' };
+});
+
+ipcMain.handle('shop:get', () => ({ shop: db.shop, suggested: SUGGESTED_FACTS }));
+ipcMain.handle('shop:save', (_event, input) => {
+  db.shop = normalizeShop(input, db.shop);
+  saveDb();
+  return db.shop;
+});
+
 ipcMain.handle('stats:miss', (_event, query) => {
   const clean = cleanQuery(query);
   if (clean.length >= 2) stats.log('search_miss', { query: clean });
@@ -617,6 +707,17 @@ ipcMain.handle('stats:get', (_event, days) => {
 });
 
 ipcMain.handle('panel:hide', () => panel.hide());
+
+ipcMain.handle('panel:useDraft', async (_event, text) => {
+  const clean = String(text || '').trim();
+  if (!clean) return;
+  panel.hide();
+  stats.log('ai_pick', { kind: 'draft' });
+  await sleep(60);
+  await pasteText(clean, panelTarget);
+});
+
+ipcMain.handle('ai:pick', (_event, replyId) => stats.log('ai_pick', { kind: 'reply', replyId: String(replyId) }));
 ipcMain.handle('app:quit', quit);
 ipcMain.handle('app:restart', restart);
 ipcMain.handle('update:check', runUpdateCheck);

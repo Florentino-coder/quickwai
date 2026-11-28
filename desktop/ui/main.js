@@ -87,6 +87,12 @@ function renderStatus(status) {
   $('startNote').textContent = status.installed ? 'เปิดเองตอนเข้า Windows และอยู่ใน Tray' : 'มีผลเมื่อติดตั้งจากไฟล์ Setup';
 
   $('aboutMachine').textContent = status.machineId;
+  const ai = status.ai || {};
+  const until = ai.expiresAt ? new Date(ai.expiresAt).toLocaleDateString('th-TH', { dateStyle: 'medium' }) : '';
+  $('aiStatus').textContent = ai.ok
+    ? [`ใช้ได้ถึง ${until}`, `วันละ ${ai.quota} ครั้ง`, ai.remaining != null ? `วันนี้เหลือ ${ai.remaining}` : ''].filter(Boolean).join(' · ')
+    : ai.reason || 'ยังไม่ได้ใส่โค้ด AI ขอโค้ดจากผู้ดูแล';
+  $('aiStatus').className = ai.ok ? '' : 'muted';
   $('aboutVersion').textContent = status.version;
   $('aboutExt').textContent = extLabel.replace('Extension ', '');
   $('aboutStarted').textContent = status.startedAt;
@@ -208,6 +214,11 @@ $('closeAbout').onclick = () => $('about').close();
 $('copyMachine').onclick = () => qr.copy($('aboutMachine').textContent);
 $('startWithWindows').onchange = (event) => qr.setSettings({ startWithWindows: event.target.checked });
 $('openData').onclick = () => qr.openDataFolder();
+$('aiSave').onclick = async () => {
+  const result = await qr.setAiCode($('aiCode').value);
+  if (result.ok || !$('aiCode').value.trim()) $('aiCode').value = '';
+  else alert(result.reason);
+};
 $('importBtn').onclick = () => qr.importData();
 $('quitBtn').onclick = () => qr.quit();
 
@@ -256,6 +267,7 @@ async function renderStats() {
   $('statsSummary').textContent = s.uses
     ? `ใช้ Reply ${s.uses} ครั้ง · ผ่าน Hotkey ${s.via.hotkey} · ผ่านค้นหาด่วน ${s.via.panel}`
     : 'ยังไม่มีการใช้งานในช่วงนี้';
+  if (s.ai.suggested) $('statsSummary').textContent += ` · AI แนะนำ ${s.ai.suggested} ครั้ง ใช้ตาม ${s.ai.picked} (${Math.round((s.ai.picked / s.ai.suggested) * 100)}%) · AI ไม่มีข้อมูลตอบ ${s.ai.misses}`;
   // Thirty or more days: label only some columns, so the labels stay readable.
   const every = s.days > 7 ? Math.ceil(s.days / 10) : 1;
   bars('statsDays', s.perDay.map((row, i) => {

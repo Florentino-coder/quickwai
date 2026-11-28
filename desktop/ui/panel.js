@@ -10,6 +10,8 @@ let chosen = null;
 let chosenSet = null;
 let name = '';
 let via = 'panel';
+// The AI answer for this opening of the panel: { state, setIds, draft, intent, miss, message }.
+let ai = { state: 'off' };
 // Searches that found nothing go to the stats page once each time the panel opens, after typing stops.
 const MISS_WAIT_MS = 1500;
 let missTimer = null;
@@ -25,6 +27,8 @@ const fileUrl = (filePath) => 'file:///' + encodeURI(filePath.replace(/\\/g, '/'
 
 const HINTS = {
   list: 'Enter วาง · Shift + Enter เลือกรูป · Ctrl + 1-9 เลือกเลย · Esc ปิด',
+  // F keys, not Alt + 1-3: staff already use Alt + 1-3 as the shop's own reply hotkeys.
+  ai: 'F1-F3 ใช้ที่ AI แนะนำ · F4 วางคำตอบ AI · Enter วาง · Esc ปิด',
   set: 'ลูกศรขึ้นลง เลือก · Enter หรือ Tab วาง · เลข 1-9 วางเลย · Esc ปิด',
   image: 'กดเลข 1-9 เลือกหรือเอาออก · Enter วาง · Esc ยกเลิก',
 };
@@ -32,9 +36,10 @@ const HINTS = {
 function show(next) {
   step = next;
   $('pq').hidden = $('plist').hidden = next !== 'list';
+  $('aibox').hidden = next !== 'list' || ai.state === 'off';
   $('setStep').hidden = next !== 'set';
   $('imageStep').hidden = next !== 'image';
-  $('hint').textContent = HINTS[next];
+  $('hint').textContent = next === 'list' && ai.state === 'done' ? HINTS.ai : HINTS[next];
 }
 
 function renderBanner(status) {
@@ -49,6 +54,40 @@ function renderBanner(status) {
     banner.className = 'banner warn';
     banner.textContent = (status.noteFound ? 'ไม่พบชื่อในโน๊ต' : 'ไม่พบแถบโน้ต เปิดแถบโน้ตด้านข้างของแชท') + (status.tag === 'none' ? ' · ยังไม่ใส่แท็ก' : '');
   }
+}
+
+// The AI box above the search: the replies AI suggests and its draft. Staff still paste and press Enter themselves.
+function renderAi() {
+  const box = $('aibox');
+  box.hidden = step !== 'list' || ai.state === 'off';
+  $('hint').textContent = step === 'list' && ai.state === 'done' ? HINTS.ai : HINTS[step];
+  if (ai.state === 'loading') return box.replaceChildren(el('div', { className: 'muted', textContent: 'AI กำลังอ่านแชท…' }));
+  if (ai.state === 'error') return box.replaceChildren(el('div', { className: 'muted', textContent: `AI: ${ai.message}` }));
+  if (ai.state !== 'done') return box.replaceChildren();
+  const suggested = aiReplies();
+  box.replaceChildren(
+    el('div', { className: 'aihead' },
+      el('b', { textContent: 'AI แนะนำ' }),
+      el('span', { className: 'muted', textContent: [ai.intent, ai.miss ? 'ข้อมูลร้านไม่พอ ตรวจก่อนส่ง' : ''].filter(Boolean).join(' · ') })),
+    ...suggested.map((reply, i) => el('div', { className: 'item', onclick: () => pickAi(i) },
+      el('kbd', { textContent: `F${i + 1}` }),
+      el('span', { className: 'name', textContent: reply.name }))),
+    ai.draft ? el('div', { className: 'item draft', onclick: useDraft },
+      el('kbd', { textContent: 'F4' }),
+      el('span', { className: 'name', textContent: ai.draft })) : '');
+}
+
+const aiReplies = () => (ai.setIds || []).map((id) => replies.find((r) => r.id === id)).filter(Boolean);
+
+function pickAi(i) {
+  const reply = aiReplies()[i];
+  if (!reply) return;
+  qr.aiPick(reply.id);
+  choose(reply, false);
+}
+
+function useDraft() {
+  if (ai.state === 'done' && ai.draft) qr.useDraft(ai.draft);
 }
 
 function renderList() {
@@ -142,6 +181,15 @@ document.addEventListener('keydown', (event) => {
     return;
   }
 
+  if (/^F[1-3]$/.test(event.key)) {
+    event.preventDefault();
+    return pickAi(Number(event.key.slice(1)) - 1);
+  }
+  if (event.key === 'F4') {
+    event.preventDefault();
+    return useDraft();
+  }
+
   // Ctrl is required: on the Thai layout the plain digit keys type letters used in searches.
   const digit = /^Digit([1-9])$/.exec(event.code);
   if (event.ctrlKey && digit) {
@@ -158,10 +206,16 @@ document.addEventListener('keydown', (event) => {
 
 $('pq').oninput = () => { index = 0; renderList(); };
 
+qr.onPanelAi((answer) => {
+  ai = answer;
+  renderAi();
+});
+
 qr.onPanelOpen(({ status, replies: list, pickFor }) => {
   replies = list;
   name = status.name;
   via = pickFor ? 'hotkey' : 'panel';
+  ai = { state: 'off' };
   loggedMisses = new Set();
   index = 0;
   $('pq').value = '';

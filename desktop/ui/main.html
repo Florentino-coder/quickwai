@@ -25,6 +25,7 @@
   <footer>
     <span class="muted">ค้นหาด่วน <kbd id="panelKey"></kbd></span>
     <span id="notice" class="grow"></span>
+    <button id="shopBtn">ข้อมูลร้าน</button>
     <button id="statsBtn">สถิติ</button>
     <button id="aboutBtn">ตั้งค่าและข้อมูล</button>
   </footer>
@@ -63,6 +64,12 @@
       <span>รหัสเครื่อง</span><span><kbd id="aboutMachine"></kbd></span><button id="copyMachine" class="link">คัดลอก</button>
     </div>
 
+    <h3>AI ช่วยตอบ</h3>
+    <div class="rows">
+      <span>สถานะ</span><span id="aiStatus"></span><span></span>
+      <span>โค้ด AI</span><input id="aiCode" placeholder="วางโค้ดที่ขึ้นต้นด้วย QA1."><button id="aiSave" class="link">บันทึก</button>
+    </div>
+
     <h3>ชุด Reply</h3>
     <div class="rows">
       <span>ส่งต่อให้คนอื่น</span><span class="muted">ไฟล์ .qrpack รวมข้อความและรูป</span><button id="exportBtn" class="link">ส่งออก</button>
@@ -83,6 +90,25 @@
       <button id="quitBtn" title="ปิดหน้าต่างด้วย X โปรแกรมยังทำงานอยู่ใน Tray">ออกจากโปรแกรม</button>
       <span class="grow"></span>
       <button id="closeAbout" class="primary">ปิด</button>
+    </div>
+  </dialog>
+
+  <dialog id="shop">
+    <h2>ข้อมูลร้าน</h2>
+    <p class="muted">AI ใช้ข้อมูลนี้ตอบลูกค้า ราคา ค่าส่ง และเวลาที่ AI พิมพ์ จะมาจากหน้านี้เท่านั้น แถวที่ว่างจะไม่ถูกบันทึก</p>
+
+    <h3>ข้อมูลทั่วไป</h3>
+    <div id="shopFacts" class="shopgrid facts"></div>
+    <button id="addFact" class="addset">+ เพิ่มหัวข้อ</button>
+
+    <h3>สินค้าและบริการ</h3>
+    <div id="shopProducts" class="shopgrid products"></div>
+    <button id="addProduct" class="addset">+ เพิ่มสินค้า</button>
+
+    <div class="actions">
+      <span id="shopNote" class="muted grow"></span>
+      <button id="cancelShop">ยกเลิก</button>
+      <button id="saveShop" class="primary">บันทึก</button>
     </div>
   </dialog>
 
@@ -172,5 +198,6 @@
 
   <script src="shared.js"></script>
   <script src="main.js"></script>
+  <script src="shop.js"></script>
 </body>
 </html>

@@ -1,0 +1,6 @@
+# Minimal Supabase CLI config so `supabase link`, `db push` and `functions deploy` find this folder.
+project_id = "quickwai"
+
+[functions.ai-reply]
+# The function checks QuickWai AI codes itself, so no Supabase JWT is needed.
+verify_jwt = false
