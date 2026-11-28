@@ -43,3 +43,12 @@ test('an idle request gets an empty answer, and a closed one gets none', async (
   assert.deepEqual(got, [{}]);
   assert.equal(await channel.send({ type: 'focusInput' }, 20), false);
 });
+
+test('a command can carry data back on its ack', async () => {
+  const channel = createChannel();
+  const got = [];
+  channel.wait((payload) => got.push(payload));
+  const sent = channel.send({ type: 'readChat', tabId: 3 }, 500);
+  channel.ack(got[0].n, true, { messages: [{ from: 'customer', type: 'text', text: 'สวัสดี', time: '9.00 น.' }] });
+  assert.deepEqual(await sent, { messages: [{ from: 'customer', type: 'text', text: 'สวัสดี', time: '9.00 น.' }] });
+});

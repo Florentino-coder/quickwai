@@ -1,5 +1,7 @@
 const DESKTOP = 'http://127.0.0.1:38457';
-const CONTENT_SCRIPTS = ['extract-name.js', 'overlay.js', 'content.js'];
+const CONTENT_SCRIPTS = ['extract-name.js', 'chat-messages.js', 'overlay.js', 'content.js'];
+// Commands the desktop app may send to the chat page.
+const PAGE_COMMANDS = ['focusInput', 'readChat'];
 
 function isNewer(a, b) {
   const left = String(a).split('.').map(Number);
@@ -38,9 +40,9 @@ async function pollCommands() {
       const res = await post('/wait', {});
       if (!res.ok) break;
       const command = await res.json();
-      if (command.type !== 'focusInput') continue;
-      const ok = await chrome.tabs.sendMessage(command.tabId, { type: 'focusInput' }).then((reply) => !!reply?.ok, () => false);
-      post('/ack', { n: command.n, ok }).catch(() => {});
+      if (!PAGE_COMMANDS.includes(command.type)) continue;
+      const reply = await chrome.tabs.sendMessage(command.tabId, { type: command.type }).catch(() => null);
+      post('/ack', { n: command.n, ok: !!reply?.ok, data: reply?.data }).catch(() => {});
     }
   } catch {}
   polling = false;

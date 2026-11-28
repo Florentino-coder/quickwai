@@ -22,12 +22,16 @@ async function refresh() {
     set('note', 'เปิดหน้า chat.line.biz ก่อน', false);
     set('name', '-', false);
     set('tag', '-', false);
+    set('chat', '-', false);
     $('text').textContent = '';
     return;
   }
   set('note', state.noteFound ? 'พบ' : 'ไม่พบ', state.noteFound);
   set('name', state.name || 'ไม่พบชื่อในโน๊ต', !!state.name);
   set('tag', { set: 'ใส่แล้ว', none: 'ยังไม่ใส่', unknown: 'ไม่ทราบ' }[state.tag], state.tag === 'set');
+  // Counts only: the popup never shows the messages.
+  const c = state.chat || { customer: 0, shop: 0 };
+  set('chat', c.customer + c.shop ? `ลูกค้า ${c.customer} · ร้าน ${c.shop}` : 'อ่านไม่ได้', c.customer + c.shop > 0);
   $('text').textContent = state.noteText || (state.selector ? 'ตำแหน่งที่เลือกไม่มีข้อความ' : '');
 }
 

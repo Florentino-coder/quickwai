@@ -26,25 +26,26 @@ function createChannel({ holdMs = 20000 } = {}) {
     };
   }
 
-  // Resolves true when the extension confirms the command in time, else false.
+  // Resolves when the extension confirms the command in time: to the data it sent back, or true when it sent none.
+  // Resolves false on a timeout or a failed command.
   function send(command, timeoutMs) {
     const payload = { ...command, n: ++seq };
     return new Promise((resolve) => {
-      const finish = (ok) => {
+      const finish = (result) => {
         clearTimeout(timer);
         pending.delete(payload.n);
-        resolve(ok);
+        resolve(result);
       };
       const timer = setTimeout(() => finish(false), timeoutMs);
-      pending.set(payload.n, () => finish(true));
+      pending.set(payload.n, (data) => finish(data === undefined ? true : data));
       // Between two polls no request is open; the next poll then picks the command up.
       if (waiters.size) for (const done of [...waiters]) done(payload);
       else queued.push({ payload, expires: Date.now() + timeoutMs });
     });
   }
 
-  function ack(n, ok) {
-    if (ok) pending.get(n)?.();
+  function ack(n, ok, data) {
+    if (ok) pending.get(n)?.(data);
   }
 
   return { wait, send, ack };

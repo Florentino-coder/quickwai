@@ -21,6 +21,7 @@
       ],
       "js": [
         "extract-name.js",
+        "chat-messages.js",
         "overlay.js",
         "content.js"
       ],

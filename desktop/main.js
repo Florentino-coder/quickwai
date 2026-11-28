@@ -265,6 +265,19 @@ function focusChat() {
   return channel.send({ type: 'focusInput', tabId }, FOCUS_WAIT_MS);
 }
 
+const READ_CHAT_MS = 1500;
+
+// Asks the extension for the last messages of the open chat, with personal data already removed.
+// Resolves to [{ from: 'customer' | 'shop', type, text, time }], or null when the extension does not answer.
+// Used by the AI reply helper.
+async function readChat() {
+  const key = tabs.has(activeTab) ? activeTab : [...tabs.entries()].sort((a, b) => b[1].at - a[1].at)[0]?.[0];
+  const tabId = Number(String(key || '').split(':')[1]);
+  if (!status().extConnected || !tabId) return null;
+  const reply = await channel.send({ type: 'readChat', tabId }, READ_CHAT_MS);
+  return Array.isArray(reply?.messages) ? reply.messages : null;
+}
+
 function onExtensionState(state) {
   const key = `${state.incognito ? 'i' : 'n'}:${state.tabId}`;
   tabs.set(key, { name: String(state.name || '').slice(0, 60), noteFound: !!state.noteFound, tag: ['set', 'none'].includes(state.tag) ? state.tag : 'unknown', focused: !!state.focused, at: Date.now() });
@@ -305,7 +318,8 @@ function startServer() {
     let body = '';
     req.on('data', (chunk) => {
       body += chunk;
-      if (body.length > 10000) req.destroy();
+      // An answer to readChat carries up to 10 messages of 500 characters.
+      if (body.length > 40000) req.destroy();
     });
     req.on('end', () => {
       try {
@@ -314,7 +328,7 @@ function startServer() {
         // /wait stays open until the app has a command for the extension.
         if (req.url === '/wait') return void res.on('close', channel.wait(json));
         if (req.url === '/ack') {
-          channel.ack(data.n, data.ok);
+          channel.ack(data.n, data.ok, data.data);
           return void json({});
         }
         onExtensionState(data);

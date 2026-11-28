@@ -180,11 +180,15 @@
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg?.type === 'focusInput') sendResponse({ ok: focusChatBox() });
+    // Only on request from the app: the page never sends chat messages on its own.
+    if (msg?.type === 'readChat') sendResponse({ ok: true, data: { messages: QRChatMessages.readMessages(document) } });
     if (msg?.type === 'pick') pickNoteArea();
     if (msg?.type === 'debug') {
       const state = readState();
       const box = chatBox();
-      sendResponse({ ...state, noteText: (state.noteText || '').slice(0, 300), selector, chatBox: box ? cssPath(box) : '' });
+      const messages = QRChatMessages.readMessages(document);
+      const chat = { customer: messages.filter((m) => m.from === 'customer').length, shop: messages.filter((m) => m.from === 'shop').length };
+      sendResponse({ ...state, noteText: (state.noteText || '').slice(0, 300), selector, chatBox: box ? cssPath(box) : '', chat });
     }
   });
 
